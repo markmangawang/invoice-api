@@ -1,0 +1,24 @@
+{
+  "name": "invoice-api",
+  "version": "1.0.0",
+  "description": "A lightweight Invoice API built with Vercel, integrated with Zapier for workflow automation and Airtable as the backend database for invoice management and configuration",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://markmangawang@github.com/markmangawang/invoice-api.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/markmangawang/invoice-api/issues"
+  },
+  "homepage": "https://github.com/markmangawang/invoice-api#readme",
+  "dependencies": {
+    "@google/genai": "^3.6.1"
+  }
+}
