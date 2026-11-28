@@ -2,6 +2,8 @@ import { GoogleGenAI, Type } from "@google/genai";
 
 const MODEL = "gemini-3.8-flash";
 const MAX_PDF_BYTES = 4 * 1024 * 1024;
+const MAX_ATTEMPTS = 3;
+const RETRYABLE_STATUS = [429, 500, 503];
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
@@ -93,20 +95,7 @@ export default async function handler(req, res) {
 
   let invoice;
   try {
-    const response = await ai.models.generateContent({
-      model: MODEL,
-      contents: [
-        { inlineData: { mimeType: "application/pdf", data: pdfBase64 } },
-        {
-          text: "Extract the invoice fields. Copy values exactly as printed. Use null for any field that is not on the document. Do not guess.",
-        },
-      ],
-      config: {
-        responseMimeType: "application/json",
-        responseSchema: INVOICE_SCHEMA,
-        temperature: 0,
-      },
-    });
+    const response = await callGeminiWithRetry(pdfBase64);
     invoice = JSON.parse(response.text);
   } catch (err) {
     console.error("Gemini error:", err);
@@ -124,6 +113,41 @@ export default async function handler(req, res) {
     flags: flags.join("; "),
     invoice,
   });
+}
+
+async function callGeminiWithRetry(pdfBase64) {
+  let lastError;
+
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+    try {
+      return await ai.models.generateContent({
+        model: MODEL,
+        contents: [
+          { inlineData: { mimeType: "application/pdf", data: pdfBase64 } },
+          {
+            text: "Extract the invoice fields. Copy values exactly as printed. Use null for any field that is not on the document. Do not guess.",
+          },
+        ],
+        config: {
+          responseMimeType: "application/json",
+          responseSchema: INVOICE_SCHEMA,
+          temperature: 0,
+        },
+      });
+    } catch (err) {
+      lastError = err;
+      const status = Number(err?.status ?? err?.code);
+      const retryable = RETRYABLE_STATUS.includes(status);
+      console.error(`Gemini attempt ${attempt} failed (status ${status})`);
+
+      if (!retryable || attempt === MAX_ATTEMPTS) {
+        throw err;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 2000 * attempt));
+    }
+  }
+
+  throw lastError;
 }
 
 function validateInvoice(invoice) {
