@@ -1,9 +1,9 @@
 import { GoogleGenAI, Type } from "@google/genai";
 
-const MODEL = "gemini-3.8-flash";
+const MODEL = "gemini-3.1-flash-lite";
 const MAX_PDF_BYTES = 4 * 1024 * 1024;
 const MAX_ATTEMPTS = 3;
-const RETRYABLE_STATUS = [429, 500, 503];
+const RETRYABLE_STATUS = [500, 503];
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
