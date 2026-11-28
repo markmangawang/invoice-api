@@ -86,8 +86,9 @@ export default async function handler(req, res) {
       return res.status(413).json({ error: "PDF exceeds 4 MB" });
     }
     pdfBase64 = buffer.toString("base64");
-  } catch {
-    return res.status(502).json({ error: "Could not download PDF" });
+  } catch (err) {
+    console.error("PDF download error:", err);
+    return res.status(502).json({ error: "Could not download PDF", detail: String(err) });
   }
 
   let invoice;
@@ -107,8 +108,12 @@ export default async function handler(req, res) {
       },
     });
     invoice = JSON.parse(response.text);
-  } catch {
-    return res.status(502).json({ error: "Gemini request or parsing failed" });
+  } catch (err) {
+    console.error("Gemini error:", err);
+    return res.status(502).json({
+      error: "Gemini request or parsing failed",
+      detail: String(err?.message ?? err),
+    });
   }
 
   const flags = validateInvoice(invoice);
