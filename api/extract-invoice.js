@@ -70,7 +70,26 @@ export default async function handler(req, res) {
     return res.status(401).json({ error: "Unauthorized" });
   }
 
-  const { filename = "invoice.pdf", pdf_url } = req.body ?? {};
+  const { filename, pdf_url } = req.body ?? {};
+
+  if (!filename || typeof filename !== "string") {
+    return res.status(400).json({ error: "filename is required" });
+  }
+
+  if (filename.includes(",")) {
+    return res.status(422).json({
+      error: "Multiple attachment names received. Send one PDF per request.",
+      source_file: filename,
+    });
+  }
+
+  if (!isInvoicePdfName(filename)) {
+    return res.status(422).json({
+      error: "Skipped: filename must end in .pdf and contain 'invoice'.",
+      source_file: filename,
+    });
+  }
+
   if (!pdf_url || typeof pdf_url !== "string") {
     return res.status(400).json({ error: "pdf_url is required" });
   }
@@ -86,6 +105,12 @@ export default async function handler(req, res) {
     const buffer = Buffer.from(await pdfResponse.arrayBuffer());
     if (buffer.length > MAX_PDF_BYTES) {
       return res.status(413).json({ error: "PDF exceeds 4 MB" });
+    }
+    if (buffer.subarray(0, 5).toString("latin1") !== "%PDF-") {
+      return res.status(422).json({
+        error: "Downloaded file is not a PDF.",
+        source_file: filename,
+      });
     }
     pdfBase64 = buffer.toString("base64");
   } catch (err) {
@@ -113,6 +138,10 @@ export default async function handler(req, res) {
     flags: flags.join("; "),
     invoice,
   });
+}
+
+function isInvoicePdfName(name) {
+  return /\.pdf$/i.test(name.trim()) && /invoice/i.test(name);
 }
 
 async function callGeminiWithRetry(pdfBase64) {
